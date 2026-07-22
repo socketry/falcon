@@ -3,6 +3,7 @@
 ## Unreleased
 
   - `Falcon::Middleware::Proxy` (used by `falcon virtual`) removes the `te` and `proxy-connection` hop-by-hop fields before forwarding a request (RFC 9110 §7.6.1), in addition to those it already removed. HTTP/2 upstreams reject requests containing them (RFC 9113 §8.2.2).
+  - `Falcon::Middleware::Proxy` (used by `falcon virtual`) removes the forwarding headers sent by the client (`forwarded`, `x-forwarded-*`, `x-real-ip` and `client-ip`), including names which use `_`, before adding its own. Previously they were kept before the values added by the proxy, so applications which use the first value could be given a forged address. If there is a trusted proxy in front of `falcon virtual`, override `Falcon::Middleware::Proxy#prepare_forwarded_headers` to preserve the headers it adds.
 
 ## v0.58.0
 

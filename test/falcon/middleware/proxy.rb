@@ -133,20 +133,6 @@ describe Falcon::Middleware::Proxy do
 		end
 	end
 	
-	it "specifies the host after any given by the client" do
-		headers = Protocol::HTTP::Headers[[["forwarded", "for=8.8.8.8;host=evil.test"], ["x-forwarded-host", "evil.test"]]]
-		request = Protocol::HTTP::Request.new("https", "www.google.com:1234", "GET", "/", "HTTP/1.1", headers, nil)
-		host = proxy_for(authority: "www.google.com", endpoint: Async::HTTP::Endpoint.parse("https://www.google.com"))
-		
-		expect(request).to receive(:remote_address).and_return(Addrinfo.ip("127.0.0.1"))
-		
-		proxy.prepare_request(request, host)
-		
-		# Applications use the last value:
-		expect(request.headers["x-forwarded-host"].last).to be == "www.google.com"
-		expect(request.headers["forwarded"].last).to be == "for=127.0.0.1;host=www.google.com;proto=https"
-	end
-	
 	with "a scheme given by the client" do
 		let(:host) {proxy_for(authority: "www.google.com", endpoint: Async::HTTP::Endpoint.parse("https://www.google.com"))}
 		
@@ -165,15 +151,6 @@ describe Falcon::Middleware::Proxy do
 			["http", "https", "http, for=8.8.8.8;proto=https;host=evil.test"].each do |scheme|
 				expect(prepare(proxy, scheme)).to be == ["http", ["http"], ["for=127.0.0.1;host=www.google.com;proto=http"]]
 			end
-		end
-		
-		it "removes the x-forwarded-ssl header" do
-			request = Protocol::HTTP::Request.new("http", "www.google.com", "GET", "/", "HTTP/1.1", Protocol::HTTP::Headers[[["X-Forwarded-SSL", "on"]]], nil)
-			expect(request).to receive(:remote_address).and_return(nil)
-			
-			proxy.prepare_request(request, host)
-			
-			expect(request.headers).not.to have_keys("x-forwarded-ssl")
 		end
 		
 		it "only accepts known schemes if the scheme of the endpoint is not specified" do
@@ -196,5 +173,71 @@ describe Falcon::Middleware::Proxy do
 			subject: be == proxy,
 			message: be(:include?, "Request authority: www.google.com"),
 		)
+	end
+	
+	it "strips forwarded headers before preparing requests" do
+		headers = Protocol::HTTP::Headers[
+			"forwarded" => "for=203.0.113.1;proto=http",
+			"x-forwarded-for" => "203.0.113.1",
+			"x-forwarded-proto" => "http",
+			"x-forwarded-host" => "example.com",
+			"x-forwarded-port" => "80",
+			"x-forwarded-scheme" => "http",
+			"x-forwarded-ssl" => "off",
+			"x-real-ip" => "203.0.113.1",
+			"client-ip" => "203.0.113.1",
+		]
+		request = Protocol::HTTP::Request.new("https", "www.google.com", "GET", "/", "HTTP/1.1", headers, nil)
+		host = proxy_for(authority: "www.google.com", endpoint: Async::HTTP::Endpoint.parse("https://www.google.com"))
+		
+		expect(request).to receive(:remote_address).and_return(Addrinfo.ip("127.0.0.1"))
+		
+		proxy.prepare_request(request, host)
+		
+		expect(request.headers["forwarded"]).to be == ["for=127.0.0.1;host=www.google.com;proto=https"]
+		expect(request.headers["x-forwarded-for"]).to be == ["127.0.0.1"]
+		expect(request.headers["x-forwarded-proto"]).to be == ["https"]
+		expect(request.headers["x-forwarded-host"]).to be == ["www.google.com"]
+		expect(request.headers["x-forwarded-port"]).to be_nil
+		expect(request.headers["x-forwarded-scheme"]).to be_nil
+		expect(request.headers["x-forwarded-ssl"]).to be_nil
+		expect(request.headers["x-real-ip"]).to be_nil
+		expect(request.headers["client-ip"]).to be_nil
+	end
+	
+	it "strips forwarded headers regardless of case and underscores" do
+		headers = Protocol::HTTP::Headers[[["X-Forwarded-For", "8.8.8.8"], ["x_forwarded_for", "8.8.8.8"], ["Client_IP", "8.8.8.8"], ["x_real-ip", "8.8.8.8"], ["x_custom", "value"]]]
+		request = Protocol::HTTP::Request.new("https", "www.google.com", "GET", "/", "HTTP/1.1", headers, nil)
+		host = proxy_for(authority: "www.google.com", endpoint: Async::HTTP::Endpoint.parse("https://www.google.com"))
+		
+		expect(request).to receive(:remote_address).and_return(Addrinfo.ip("127.0.0.1"))
+		
+		proxy.prepare_request(request, host)
+		
+		expect(request.headers.fields.map(&:first)).to be == ["x_custom", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "forwarded", "via"]
+		expect(request.headers["x-forwarded-for"]).to be == ["127.0.0.1"]
+	end
+	
+	it "allows forwarded header preparation to be overridden" do
+		klass = Class.new(subject) do
+			def prepare_forwarded_headers(headers)
+			end
+		end
+		proxy = klass.new(Falcon::Middleware::BadRequest, {})
+		headers = Protocol::HTTP::Headers[
+			"forwarded" => "for=203.0.113.1;proto=http",
+			"x-forwarded-for" => "203.0.113.1",
+			"x-forwarded-proto" => "http",
+		]
+		request = Protocol::HTTP::Request.new("https", "www.google.com", "GET", "/", "HTTP/1.1", headers, nil)
+		host = proxy_for(authority: "www.google.com", endpoint: Async::HTTP::Endpoint.parse("https://www.google.com"))
+		
+		expect(request).to receive(:remote_address).and_return(Addrinfo.ip("127.0.0.1"))
+		
+		proxy.prepare_request(request, host)
+		
+		expect(request.headers["forwarded"]).to be == ["for=203.0.113.1;proto=http", "for=127.0.0.1;host=www.google.com;proto=https"]
+		expect(request.headers["x-forwarded-for"]).to be == ["203.0.113.1", "127.0.0.1"]
+		expect(request.headers["x-forwarded-proto"]).to be == ["http", "https"]
 	end
 end
