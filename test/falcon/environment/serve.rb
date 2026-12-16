@@ -36,6 +36,20 @@ describe Falcon::Environment::Serve do
 		expect(evaluator.middleware).to be_a(Protocol::HTTP::Middleware)
 	end
 	
+	it "can disable compression" do
+		File.write(File.join(root, "config.ru"), "run ->(env) {[200, {}, []]}\n")
+		
+		evaluator = Async::Service::Environment.build(
+			Falcon::Environment::Server,
+			subject,
+			root: root,
+			name: "localhost",
+			compress: false,
+		).evaluator
+		
+		expect(evaluator.middleware).not.to be_a(Protocol::HTTP::ContentEncoding)
+	end
+	
 	it "falls back to config.ru" do
 		File.write(File.join(root, "config.ru"), "run ->(env) {[200, {}, []]}\n")
 		

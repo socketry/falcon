@@ -60,10 +60,10 @@ module Falcon
 				case File.extname(path)
 				when ".rb"
 					application = ::Protocol::HTTP::Middleware.load(path)
-					return ::Falcon::Server.protocol_middleware(application, verbose: verbose, cache: cache)
+					return ::Falcon::Server.protocol_middleware(application, verbose: verbose, cache: cache, compress: compress)
 				when ".ru"
 					application = ::Protocol::Rack::Adapter.parse_file(path)
-					return ::Falcon::Server.rack_middleware(application, verbose: verbose, cache: cache)
+					return ::Falcon::Server.rack_middleware(application, verbose: verbose, cache: cache, compress: compress)
 				else
 					raise ArgumentError, "Unsupported application configuration: #{path}!"
 				end

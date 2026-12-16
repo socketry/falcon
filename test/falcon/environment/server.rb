@@ -18,6 +18,7 @@ describe Falcon::Environment::Server do
 			timeout: be == nil,
 			verbose: be == false,
 			cache: be == false,
+			compress: be == true,
 		)
 		expect(evaluator.client_endpoint).to be_a(Async::HTTP::Endpoint)
 	end

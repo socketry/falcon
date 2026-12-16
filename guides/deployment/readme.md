@@ -191,6 +191,41 @@ service hostname do
 require_relative "config/environment"
 ~~~
 
+#### Puma-Compatible Configuration
+
+When migrating from Puma, you may want Falcon to behave the same way, so that the change of server is the only difference. By default, Falcon wraps your application in middleware which compresses responses according to the request's `accept-encoding` header, and negotiates HTTP/2 where possible. Puma serves the Rack application as-is, over HTTP/1.1.
+
+The following configuration serves the application as-is over HTTP/1.1, e.g. behind an ingress or load balancer:
+
+~~~ ruby
+#!/usr/bin/env falcon-host
+# frozen_string_literal: true
+
+require "falcon/environment/rack"
+
+service "my-app" do
+	include Falcon::Environment::Rack
+	
+	# Don't cache or compress responses (compression, if required, is handled by the application or ingress):
+	cache false
+	compress false
+	
+	# Equivalent to Puma's `workers`:
+	count ENV.fetch("WEB_CONCURRENCY", 1).to_i
+	
+	url {"http://[::]:#{ENV.fetch("PORT", 3000)}"}
+	
+	# Must be longer than the ingress's upstream keep-alive timeout:
+	timeout 75
+	
+	endpoint do
+		Async::HTTP::Endpoint.parse(url).with(protocol: Async::HTTP::Protocol::HTTP11, **endpoint_options)
+	end
+end
+~~~
+
+The `timeout` is applied to every read and write on the connection, including waiting for the next request on a persistent (keep-alive) connection, similar to Puma's `persistent_timeout`. If Falcon closes an idle connection at the same time as the ingress sends a request on it, the ingress will respond with an error (typically a 502). To avoid this race, make sure the `timeout` is longer than the ingress's upstream keep-alive timeout (e.g. nginx's `keepalive_timeout` in the `upstream` block, or the idle timeout of your cloud load balancer), so that the ingress always closes idle connections first.
+
 ### Kubernetes Integration
 
 Falcon can be deployed in a Kubernetes cluster using the `falcon host` command. You can use the following example to create a Kubernetes deployment for Falcon:

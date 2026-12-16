@@ -36,6 +36,7 @@ module Falcon
 				option "--preload <path>", "Preload the specified path before creating containers."
 				
 				option "--cache", "Enable the response cache."
+				option "--[no]-compress", "Enable/disable response compression.", default: true
 				
 				option "--forked | --threaded | --hybrid", "Select a specific parallelism model.", key: :container, default: :forked
 				
@@ -77,6 +78,7 @@ module Falcon
 					
 					verbose: self.parent&.verbose?,
 					cache: @options[:cache],
+					compress: @options[:compress],
 					
 					container_options: self.container_options,
 					endpoint_options: self.endpoint_options,

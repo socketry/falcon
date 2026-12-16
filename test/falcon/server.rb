@@ -16,6 +16,23 @@ describe Falcon::Server do
 		expect(subject.rack_middleware(app, cache: true)).to be_a(Async::HTTP::Cache::General)
 	end
 	
+	it "compresses responses by default" do
+		app = lambda do |env|
+			[200, {}, ["OK"]]
+		end
+		
+		expect(subject.rack_middleware(app, cache: false)).to be_a(Protocol::HTTP::ContentEncoding)
+	end
+	
+	it "can build middleware without compression" do
+		app = lambda do |env|
+			[200, {}, ["OK"]]
+		end
+		
+		expect(subject.rack_middleware(app, cache: false, compress: false)).to be_a(Protocol::Rack::Adapter::Generic)
+		expect(subject.protocol_middleware(Protocol::HTTP::Middleware::Okay, cache: false, compress: false)).to be == Protocol::HTTP::Middleware::Okay
+	end
+	
 	it "warns when using the deprecated middleware wrapper" do
 		app = lambda do |env|
 			[200, {}, ["OK"]]
@@ -85,6 +102,38 @@ describe Falcon::Server do
 			
 			expect(response).to be(:success?)
 			expect(response.read).to be =~ /POST: {"hello"\s?=>\s?"world"}/
+		end
+	end
+	
+	with "compression" do
+		let(:app) do
+			lambda do |env|
+				[200, {"content-type" => "application/json"}, ["{\"hello\":\"world\"}" * 100]]
+			end
+		end
+		
+		let(:compress) {true}
+		
+		def make_server(endpoint)
+			::Falcon::Server.new(::Falcon::Server.rack_middleware(app, cache: false, compress: compress), endpoint)
+		end
+		
+		it "compresses the response" do
+			response = client.get("/", {"accept-encoding" => "gzip"})
+			
+			expect(response.headers["content-encoding"]).to be == ["gzip"]
+			response.finish
+		end
+		
+		with "compress: false" do
+			let(:compress) {false}
+			
+			it "does not compress the response" do
+				response = client.get("/", {"accept-encoding" => "gzip"})
+				
+				expect(response.headers["content-encoding"]).to be_nil
+				expect(response.read).to be == "{\"hello\":\"world\"}" * 100
+			end
 		end
 	end
 	

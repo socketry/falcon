@@ -94,6 +94,14 @@ describe Falcon::Command::Serve do
 		end
 	end
 	
+	it "enables compression by default" do
+		expect(subject[].environment.evaluator.compress).to be == true
+	end
+	
+	it "can disable compression" do
+		expect(subject["--no-compress"].environment.evaluator.compress).to be == false
+	end
+	
 	it "selects container classes" do
 		expect(subject["--threaded"].container_class).to be == Async::Container::Threaded
 		expect(subject["--forked"].container_class).to be == Async::Container::Forked

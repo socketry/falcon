@@ -2,27 +2,26 @@
 # frozen_string_literal: true
 
 # Released under the MIT License.
-# Copyright, 2025, by Samuel Williams.
+# Copyright, 2025-2026, by Samuel Williams.
 
 require "falcon/environment/rack"
-require_relative "limited"
+require "falcon/limiter/environment"
 
 service "limited.localhost" do
 	include Falcon::Environment::Rack
+	include Falcon::Limiter::Environment
 	
-	scheme "http"
-	protocol {Async::HTTP::Protocol::HTTP}
+	# The number of connections each worker will accept concurrently (excluding long tasks):
+	limiter_maximum_connections 1
 	
-	# Extend the endpoint options to include the (connection) limited wrapper.
-	endpoint_options do
-		super().merge(wrapper: Limited::Wrapper.new)
-	end
+	# The number of long tasks (e.g. I/O-bound requests) each worker will run concurrently:
+	limiter_maximum_long_tasks 4
 	
-	count 2
+	count 1
 	
 	url "http://localhost:8080"
 	
 	endpoint do
-		::Async::HTTP::Endpoint.parse(url).with(**endpoint_options)
+		::Async::HTTP::Endpoint.parse(url).with(wrapper: limiter_wrapper, **endpoint_options)
 	end
 end

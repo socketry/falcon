@@ -1,41 +1,15 @@
-#!/usr/bin/env falcon --verbose serve -c
 # frozen_string_literal: true
 
-def limited_semaphore_token(request)
-	if request.respond_to?(:connection)
-		io = request.connection.stream.io
-		
-		if io.respond_to?(:token)
-			return io.token
-		end
-	end
-	
-	return nil
-end
+require "falcon/limiter/long_task"
 
 run do |env|
-	# This is not part of the rack specification, but is available when running under Falcon.
-	request = env["protocol.http.request"]
-	
-	# Simulate a leaked IO object:
-	# leak_io = request.connection.stream.io.dup
-	
-	# There is no guarantee that there is a connection or that the connection has a token:
-	token = limited_semaphore_token(request)
-	
-	if env["PATH_INFO"] == "/fast"
-		if token
-			# Keeping the connection alive here is problematic because if the next request is slow, it will "block the server" since we have relinquished the token already.
-			token.release
-			request.connection.persistent = false
-		end
-		
-		# Simulated "fast / non-blocking" request:
-		sleep(0.01)
-	else
-		# Simulated "slow / blocking" request:
-		sleep(0.1)
+	if env["PATH_INFO"] == "/io"
+		# Release the connection token while waiting on I/O, so that this worker can accept another connection:
+		Falcon::Limiter::LongTask.current&.start
 	end
 	
-	[200, {}, ["Hello World"]]
+	# Simulated work. Without a long task, the request is treated as "CPU-bound" and holds the connection token until it completes:
+	sleep(1)
+	
+	[200, {"content-type" => "text/plain"}, ["Hello World\n"]]
 end
