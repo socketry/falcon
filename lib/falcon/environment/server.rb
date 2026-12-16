@@ -61,6 +61,12 @@ module Falcon
 				false
 			end
 			
+			# Whether to compress responses (e.g. using gzip) according to the request's `accept-encoding` header.
+			# @returns [Boolean]
+			def compress
+				true
+			end
+			
 			# A client endpoint that can be used to connect to the server.
 			# @returns [Async::HTTP::Endpoint] The client endpoint.
 			def client_endpoint

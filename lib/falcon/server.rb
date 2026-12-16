@@ -28,15 +28,17 @@ module Falcon
 		# @parameter rack_app [Proc | Object] A rack application/middleware.
 		# @parameter verbose [Boolean] Whether to add the {Middleware::Verbose} middleware.
 		# @parameter cache [Boolean] Whether to add the {Async::HTTP::Cache} middleware.
-		def self.rack_middleware(rack_app, verbose: false, cache: true)
-			return self.protocol_middleware(::Protocol::Rack::Adapter.new(rack_app), verbose: verbose, cache: cache)
+		# @parameter compress [Boolean] Whether to add the {Protocol::HTTP::ContentEncoding} middleware.
+		def self.rack_middleware(rack_app, verbose: false, cache: true, compress: true)
+			return self.protocol_middleware(::Protocol::Rack::Adapter.new(rack_app), verbose: verbose, cache: cache, compress: compress)
 		end
 		
 		# Wrap a protocol application with the standard server middleware.
 		# @parameter application [Protocol::HTTP::Middleware] The protocol application/middleware.
 		# @parameter verbose [Boolean] Whether to add the {Middleware::Verbose} middleware.
 		# @parameter cache [Boolean] Whether to add the {Async::HTTP::Cache} middleware.
-		def self.protocol_middleware(application, verbose: false, cache: true)
+		# @parameter compress [Boolean] Whether to add the {Protocol::HTTP::ContentEncoding} middleware, which compresses responses according to the request's `accept-encoding` header.
+		def self.protocol_middleware(application, verbose: false, cache: true, compress: true)
 			::Protocol::HTTP::Middleware.build do
 				if verbose
 					use Middleware::Verbose
@@ -46,7 +48,10 @@ module Falcon
 					use Async::HTTP::Cache::General
 				end
 				
-				use ::Protocol::HTTP::ContentEncoding
+				if compress
+					use ::Protocol::HTTP::ContentEncoding
+				end
+				
 				run application
 			end
 		end

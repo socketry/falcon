@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  - Add `compress` to `Falcon::Environment::Server` (default `true`) and `compress:` to `Falcon::Server.protocol_middleware` and `Falcon::Server.rack_middleware`, to disable the `Protocol::HTTP::ContentEncoding` middleware. `falcon serve` supports `--no-compress`.
+  - Document a Puma-compatible configuration in the deployment guide.
+  - Update the `limited` example to use `falcon-limiter`.
   - Document that `falcon virtual` evaluates every `falcon.rb` in the proxy and redirect processes, so every user who owns a `falcon.rb` must be trusted to the same extent as the user running `falcon virtual`, and that an unprivileged `falcon virtual` requires every `falcon.rb` to be owned by that same user.
 
 ## v0.57.0
