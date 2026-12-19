@@ -117,6 +117,9 @@ VirtualCommand = Sus::Shared("falcon virtual") do
 		let(:host_endpoint) {command.host_endpoint("websockets.localhost").with(protocol: protocol)}
 		
 		it "can upgrade to websocket" do
+			# HTTP/1.0 servers must ignore the upgrade header (RFC 9110 §7.8), and websockets require HTTP/1.1 or later (RFC 6455 §4.1):
+			skip "WebSockets require HTTP/1.1 or later" if protocol == Async::HTTP::Protocol::HTTP10
+			
 			Sync do
 				2.times do
 					# Normal request:
