@@ -34,7 +34,7 @@ Falcon is a Rack server. This means it can run any Rack application, including R
 # config.ru
 
 run do |env|
-	[200, {'Content-Type' => 'text/plain'}, ['Hello, World!']]
+	[200, {"Content-Type" => "text/plain"}, ["Hello, World!"]]
 end
 ~~~
 

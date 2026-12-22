@@ -12,7 +12,7 @@ Falcon supports WebSockets using the [async-websocket gem](https://github.com/so
 require "async/websocket/adapters/rack"
 
 run do |env|
-	Async::WebSocket::Adapters::Rack.open(env, protocols: ['ws']) do |connection|
+	Async::WebSocket::Adapters::Rack.open(env, protocols: ["ws"]) do |connection|
 		# Simple echo server:
 		while message = connection.read
 			connection.write(message)
