@@ -29,7 +29,7 @@ gem "async-service-supervisor", "~> 0.18"
 
 group :maintenance, optional: true do
 	gem "bake-modernize"
-	gem "bake-gem"
+	gem "bake-gem-github", "~> 0.7.0"
 	
 	gem "agent-context"
 	

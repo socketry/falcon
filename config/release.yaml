@@ -1,0 +1,31 @@
+---
+schema: 1
+repository: socketry/falcon
+branch: main
+checks:
+- 3.3 on ubuntu gems/rack-v1.rb
+- 3.3 on ubuntu gems/rack-v2.rb
+- 3.3 on ubuntu gems/rack-v3.rb
+- 3.3 on macos gems/rack-v1.rb
+- 3.3 on macos gems/rack-v2.rb
+- 3.3 on macos gems/rack-v3.rb
+- 3.4 on ubuntu gems/rack-v1.rb
+- 3.4 on ubuntu gems/rack-v2.rb
+- 3.4 on ubuntu gems/rack-v3.rb
+- 3.4 on macos gems/rack-v1.rb
+- 3.4 on macos gems/rack-v2.rb
+- 3.4 on macos gems/rack-v3.rb
+- 4.0 on ubuntu gems/rack-v1.rb
+- 4.0 on ubuntu gems/rack-v2.rb
+- 4.0 on ubuntu gems/rack-v3.rb
+- 4.0 on macos gems/rack-v1.rb
+- 4.0 on macos gems/rack-v2.rb
+- 4.0 on macos gems/rack-v3.rb
+- check
+- ruby on ubuntu
+- ruby on macos
+- validate
+- Release validation
+approvals: 2
+ruby: '3.4'
+environment: rubygems
