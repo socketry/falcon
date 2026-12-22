@@ -30,7 +30,7 @@ hostname = File.basename(__dir__)
 service hostname do
 	include Falcon::Environment::Rack
 	include Falcon::Environment::LetsEncryptTLS
-
+	
 	# Insert an in-memory cache in front of the application (using async-http-cache).
 	cache true
 	
@@ -80,10 +80,10 @@ require "async/service/supervisor"
 hostname = File.basename(__dir__)
 service hostname do
 	include Falcon::Environment::Rack
-
+	
 	endpoint do
 		Async::HTTP::Endpoint
-			.parse('http://localhost:3000')
+			.parse("http://localhost:3000")
 			.with(
 				protocol: Async::HTTP::Protocol::HTTP2
 			)
@@ -120,10 +120,10 @@ hostname = File.basename(__dir__)
 service hostname do
 	include Falcon::Environment::Rack
 	include Falcon::Environment::SelfSignedTLS
-
+	
 	endpoint do
 		Async::HTTP::Endpoint
-			.parse('https://localhost:3000')
+			.parse("https://localhost:3000")
 			.with(
 				protocol: Async::HTTP::Protocol::HTTP2,
 				ssl_context: ssl_context
@@ -181,6 +181,7 @@ service hostname do
 			.parse("http://0.0.0.0:#{port}")
 			.with(protocol: Async::HTTP::Protocol::HTTP11)
 	end
+end
 ~~~
 
 ~~~ ruby
