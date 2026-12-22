@@ -111,6 +111,9 @@ module Falcon
 					buffer.puts "Request headers: #{request.headers.inspect}"
 				end
 				
+				# SECURITY: This must happen before adding any headers below. The `connection` header is controlled by the client, and lists further headers to remove, so e.g. `connection: x-forwarded-for` would otherwise remove the header added by the proxy.
+				self.prepare_headers(request.headers)
+				
 				# The authority of the request must match the authority of the endpoint we are proxying to, otherwise SNI and other things won't work correctly.
 				request.authority = host.authority
 				
@@ -129,8 +132,6 @@ module Falcon
 				end
 				
 				request.headers.add(VIA, "#{request.version} #{self.class}")
-				
-				self.prepare_headers(request.headers)
 				
 				return request
 			end
