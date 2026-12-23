@@ -79,6 +79,30 @@ describe Falcon::Middleware::Proxy do
 		expect(response.read).to be == "RuntimeError"
 	end
 	
+	it "does not allow the connection header to remove headers added by the proxy" do
+		headers = Protocol::HTTP::Headers[[
+			["connection", "close, x-hop, X-Forwarded-For, x-forwarded-proto, forwarded, via"],
+			["x-hop", "value"],
+			["x-forwarded-for", "10.0.0.1"],
+			["accept", "*/*"],
+		]]
+		request = Protocol::HTTP::Request.new("https", "www.google.com", "GET", "/", "HTTP/1.1", headers, nil)
+		host = proxy_for(authority: "www.google.com", endpoint: Async::HTTP::Endpoint.parse("https://www.google.com"))
+		
+		expect(request).to receive(:remote_address).and_return(Addrinfo.ip("127.0.0.1"))
+		
+		proxy.prepare_request(request, host)
+		
+		# The headers received from the client are removed, but not those added by the proxy:
+		expect(request.headers.fields).to be == [
+			["accept", "*/*"],
+			["x-forwarded-for", "127.0.0.1"],
+			["x-forwarded-proto", "https"],
+			["forwarded", "for=127.0.0.1;proto=https"],
+			["via", "HTTP/1.1 Falcon::Middleware::Proxy"],
+		]
+	end
+	
 	it "logs proxy request details when preparing requests" do
 		request = Protocol::HTTP::Request.new("https", "www.google.com", "GET", "/", "HTTP/1.1", headers, nil)
 		host = proxy_for(authority: "www.google.com", endpoint: Async::HTTP::Endpoint.parse("https://www.google.com"))
