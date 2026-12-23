@@ -235,6 +235,34 @@ describe Falcon::Middleware::Proxy do
 			proxy.close
 		end
 		
+		it "proxies requests when the negotiated server name is an alias of the requested host" do
+			google = proxy_for(authority: "google.com", endpoint: Async::HTTP::Endpoint.parse("https://www.google.com"))
+			proxy = subject.new(Falcon::Middleware::BadRequest, {"google.com" => google, "www.google.com" => google})
+			
+			request = request_class.new("https", "google.com", "GET", "/", nil, headers, nil)
+			request.connection = connection
+			client = Object.new
+			
+			expect(request).to receive(:remote_address).and_return(nil)
+			expect(client).to receive(:call).and_return(Protocol::HTTP::Response[200, {}, []])
+			expect(proxy).to receive(:connect).and_return(client)
+			
+			response = proxy.call(request)
+			
+			expect(response.status).to be == 200
+		end
+		
+		it "rejects requests when the negotiated server name is not a known host" do
+			request = request_class.new("https", "www.google.com", "GET", "/", nil, headers, nil)
+			request.connection = Struct.new(:stream).new(Struct.new(:io).new(Struct.new(:hostname).new("www.example.com")))
+			
+			expect(proxy).not.to receive(:connect)
+			
+			response = proxy.call(request)
+			
+			expect(response.status).to be == 421
+		end
+		
 		it "proxies requests when the connection did not negotiate a server name" do
 			request = request_class.new("https", "www.yahoo.com", "GET", "/", nil, headers, nil)
 			request.connection = Struct.new(:stream).new(Struct.new(:io).new(Object.new))

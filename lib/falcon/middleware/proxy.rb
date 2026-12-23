@@ -115,7 +115,8 @@ module Falcon
 			# @returns [Boolean]
 			def misdirected?(request, host)
 				if hostname = negotiated_hostname(request)
-					return hostname != host.authority
+					# The server name selects the host (and TLS configuration) during the handshake, so it is compared with the host selected by the request authority, rather than with the authority itself, which may be an alias:
+					return !@hosts[hostname].equal?(host)
 				end
 				
 				return false
