@@ -32,4 +32,13 @@ describe Falcon::Environment::Proxy do
 			message: be(:include?, "Unable to resolve missing.localhost"),
 		)
 	end
+	
+	it "uses the scheme of the endpoint for proxied requests" do
+		{"https://[::]:443" => "https", "http://[::]:80" => "http"}.each do |url, scheme|
+			evaluator = Async::Service::Environment.build(subject, url: url).evaluator
+			request = Protocol::HTTP::Request.new("client", "localhost", "GET", "/")
+			
+			expect(evaluator.middleware.scheme_for(request)).to be == scheme
+		end
+	end
 end

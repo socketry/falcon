@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+  - Fix `Falcon::Middleware::Proxy` (used by `falcon virtual`) copying the request scheme given by the client into the `x-forwarded-proto` and `forwarded` headers without validation, which allowed a client to forge its address, scheme and host. The proxy now uses the scheme of the endpoint which received the request. The `x-forwarded-ssl` header, which Rack prefers over `x-forwarded-proto`, is removed.
   - Fix `Falcon::Middleware::Proxy` (used by `falcon virtual`) allowing a client to remove the `x-forwarded-for`, `x-forwarded-proto`, `forwarded` and `via` headers added by the proxy, by listing them in the `connection` header. Headers listed by the client are now removed before the proxy adds its own.
   - Document that `falcon virtual` evaluates every `falcon.rb` in the proxy and redirect processes, so every user who owns a `falcon.rb` must be trusted to the same extent as the user running `falcon virtual`, and that an unprivileged `falcon virtual` requires every `falcon.rb` to be owned by that same user.
 

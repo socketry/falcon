@@ -103,6 +103,42 @@ describe Falcon::Middleware::Proxy do
 		]
 	end
 	
+	with "a scheme given by the client" do
+		let(:host) {proxy_for(authority: "www.google.com", endpoint: Async::HTTP::Endpoint.parse("https://www.google.com"))}
+		
+		def prepare(proxy, scheme)
+			request = Protocol::HTTP::Request.new(scheme, "www.google.com", "GET", "/", "HTTP/1.1", Protocol::HTTP::Headers.new, nil)
+			expect(request).to receive(:remote_address).and_return(Addrinfo.ip("127.0.0.1"))
+			
+			proxy.prepare_request(request, host)
+			
+			return request.scheme, request.headers["x-forwarded-proto"], request.headers["forwarded"]
+		end
+		
+		it "uses the scheme of the endpoint" do
+			proxy = subject.new(Falcon::Middleware::BadRequest, {}, scheme: "http")
+			
+			["http", "https", "http, for=8.8.8.8;proto=https;host=evil.test"].each do |scheme|
+				expect(prepare(proxy, scheme)).to be == ["http", ["http"], ["for=127.0.0.1;proto=http"]]
+			end
+		end
+		
+		it "removes the x-forwarded-ssl header" do
+			request = Protocol::HTTP::Request.new("http", "www.google.com", "GET", "/", "HTTP/1.1", Protocol::HTTP::Headers[[["X-Forwarded-SSL", "on"]]], nil)
+			expect(request).to receive(:remote_address).and_return(nil)
+			
+			proxy.prepare_request(request, host)
+			
+			expect(request.headers).not.to have_keys("x-forwarded-ssl")
+		end
+		
+		it "only accepts known schemes if the scheme of the endpoint is not specified" do
+			expect(prepare(proxy, "https")).to be == ["https", ["https"], ["for=127.0.0.1;proto=https"]]
+			expect(prepare(proxy, "http")).to be == ["http", ["http"], ["for=127.0.0.1;proto=http"]]
+			expect(prepare(proxy, "https, for=8.8.8.8")).to be == ["http", ["http"], ["for=127.0.0.1;proto=http"]]
+		end
+	end
+	
 	it "logs proxy request details when preparing requests" do
 		request = Protocol::HTTP::Request.new("https", "www.google.com", "GET", "/", "HTTP/1.1", headers, nil)
 		host = proxy_for(authority: "www.google.com", endpoint: Async::HTTP::Endpoint.parse("https://www.google.com"))
