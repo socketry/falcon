@@ -92,6 +92,20 @@ VirtualCommand = Sus::Shared("falcon virtual") do
 				secure_client.close
 			end.wait
 		end
+		
+		it "rejects requests for a different host than was negotiated" do
+			# The connection is negotiated for hello.localhost, but the request is for beer.localhost:
+			request = Protocol::HTTP::Request.new("https", "beer.localhost", "GET", "/index")
+			
+			Async do
+				response = secure_client.call(request)
+				
+				expect(response.status).to be == 421
+				
+				response.close
+				secure_client.close
+			end.wait
+		end
 	end
 	
 	with "beer.localhost" do

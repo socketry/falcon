@@ -183,6 +183,73 @@ describe Falcon::Middleware::Proxy do
 		end
 	end
 	
+	with "a TLS connection" do
+		let(:io) {Struct.new(:hostname).new("www.google.com")}
+		let(:stream) {Struct.new(:io).new(io)}
+		let(:connection) {Struct.new(:stream).new(stream)}
+		
+		let(:request_class) do
+			Class.new(Protocol::HTTP::Request) do
+				attr_accessor :connection
+			end
+		end
+		
+		it "proxies requests for the negotiated host" do
+			request = request_class.new("https", "www.google.com", "GET", "/", nil, headers, nil)
+			request.connection = connection
+			
+			expect(request).to receive(:remote_address).and_return(nil)
+			
+			response = proxy.call(request)
+			response.finish
+			
+			expect(response).not.to be(:failure?)
+			
+			proxy.close
+		end
+		
+		it "rejects requests for a different host than was negotiated" do
+			request = request_class.new("https", "www.yahoo.com", "GET", "/", nil, headers, nil)
+			request.connection = connection
+			
+			expect(proxy).not.to receive(:connect)
+			
+			response = proxy.call(request)
+			
+			expect(response.status).to be == 421
+			
+			proxy.close
+		end
+		
+		it "ignores the port and trailing dot in the authority" do
+			request = request_class.new("https", "www.google.com.:443", "GET", "/", nil, headers, nil)
+			request.connection = connection
+			
+			expect(request).to receive(:remote_address).and_return(nil)
+			
+			response = proxy.call(request)
+			response.finish
+			
+			expect(response).not.to be(:failure?)
+			
+			proxy.close
+		end
+		
+		it "proxies requests when the connection did not negotiate a server name" do
+			request = request_class.new("https", "www.yahoo.com", "GET", "/", nil, headers, nil)
+			request.connection = Struct.new(:stream).new(Struct.new(:io).new(Object.new))
+			client = Object.new
+			
+			expect(request).to receive(:remote_address).and_return(nil)
+			expect(client).to receive(:call).and_return(Protocol::HTTP::Response[200, {}, []])
+			expect(proxy).to receive(:connect).and_return(client)
+			
+			response = proxy.call(request)
+			
+			expect(response.status).to be == 200
+		end
+	end
+	
 	it "logs proxy request details when preparing requests" do
 		request = Protocol::HTTP::Request.new("https", "www.google.com", "GET", "/", "HTTP/1.1", headers, nil)
 		host = proxy_for(authority: "www.google.com", endpoint: Async::HTTP::Endpoint.parse("https://www.google.com"))
