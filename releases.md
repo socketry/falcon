@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+  - Quote IPv6 addresses in the `forwarded` header added by `Falcon::Middleware::Proxy` (RFC 7239 Section 6). Previously, Rack couldn't parse them, so `Rack::Request#ip` was `nil` for IPv6 clients, and for IPv4 clients connected to a dual-stack IPv6 socket.
   - `Falcon::Middleware::Proxy` (used by `falcon virtual`) adds the host to the `forwarded` and `x-forwarded-host` headers. Previously it didn't, so applications used a host given by the client in either header.
   - Fix `Falcon::Middleware::Proxy` (used by `falcon virtual`) copying the request scheme given by the client into the `x-forwarded-proto` and `forwarded` headers without validation, which allowed a client to forge its address, scheme and host. The proxy now uses the scheme of the endpoint which received the request. The `x-forwarded-ssl` header, which Rack prefers over `x-forwarded-proto`, is removed.
   - Fix `Falcon::Middleware::Proxy` (used by `falcon virtual`) allowing a client to remove the `x-forwarded-for`, `x-forwarded-proto`, `forwarded` and `via` headers added by the proxy, by listing them in the `connection` header. Headers listed by the client are now removed before the proxy adds its own.
