@@ -138,8 +138,15 @@ module Falcon
 				request.authority = host.authority
 				
 				if address = request.remote_address
-					request.headers.add(X_FORWARDED_FOR, address.ip_address)
-					forwarded << "for=#{address.ip_address}"
+					ip_address = address.ip_address
+					request.headers.add(X_FORWARDED_FOR, ip_address)
+					
+					# IPv6 addresses must be enclosed in brackets and quoted (RFC 7239 Section 6):
+					if address.ipv6?
+						forwarded << "for=\"[#{ip_address}]\""
+					else
+						forwarded << "for=#{ip_address}"
+					end
 				end
 				
 				# Always specify the host, otherwise the application would use one given by the client. This is the configured authority, not the one requested, as the latter can include any port:

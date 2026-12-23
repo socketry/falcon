@@ -104,6 +104,21 @@ describe Falcon::Middleware::Proxy do
 		]
 	end
 	
+	it "quotes IPv6 addresses in the forwarded header" do
+		host = proxy_for(authority: "www.google.com", endpoint: Async::HTTP::Endpoint.parse("https://www.google.com"))
+		
+		# The latter is an IPv4 client connected to a dual-stack IPv6 socket:
+		["2001:db8::1", "::ffff:203.0.113.1"].each do |ip_address|
+			request = Protocol::HTTP::Request.new("https", "www.google.com", "GET", "/", "HTTP/1.1", Protocol::HTTP::Headers.new, nil)
+			expect(request).to receive(:remote_address).and_return(Addrinfo.ip(ip_address))
+			
+			proxy.prepare_request(request, host)
+			
+			expect(request.headers["x-forwarded-for"]).to be == [ip_address]
+			expect(request.headers["forwarded"]).to be == ["for=\"[#{ip_address}]\";host=www.google.com;proto=https"]
+		end
+	end
+	
 	it "specifies the host after any given by the client" do
 		headers = Protocol::HTTP::Headers[[["forwarded", "for=8.8.8.8;host=evil.test"], ["x-forwarded-host", "evil.test"]]]
 		request = Protocol::HTTP::Request.new("https", "www.google.com:1234", "GET", "/", "HTTP/1.1", headers, nil)
