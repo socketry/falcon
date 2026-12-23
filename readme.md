@@ -49,6 +49,14 @@ Please see the [project documentation](https://socketry.github.io/falcon/) for m
 
 Please see the [project releases](https://socketry.github.io/falcon/releases/index) for all releases.
 
+### v0.58.0
+
+  - Quote IPv6 addresses in the `forwarded` header added by `Falcon::Middleware::Proxy` (RFC 7239 Section 6). Previously, Rack couldn't parse them, so `Rack::Request#ip` was `nil` for IPv6 clients, and for IPv4 clients connected to a dual-stack IPv6 socket.
+  - `Falcon::Middleware::Proxy` (used by `falcon virtual`) adds the host to the `forwarded` and `x-forwarded-host` headers. Previously it didn't, so applications used a host given by the client in either header.
+  - Fix `Falcon::Middleware::Proxy` (used by `falcon virtual`) copying the request scheme given by the client into the `x-forwarded-proto` and `forwarded` headers without validation, which allowed a client to forge its address, scheme and host. The proxy now uses the scheme of the endpoint which received the request. The `x-forwarded-ssl` header, which Rack prefers over `x-forwarded-proto`, is removed.
+  - Fix `Falcon::Middleware::Proxy` (used by `falcon virtual`) allowing a client to remove the `x-forwarded-for`, `x-forwarded-proto`, `forwarded` and `via` headers added by the proxy, by listing them in the `connection` header. Headers listed by the client are now removed before the proxy adds its own.
+  - Document that `falcon virtual` evaluates every `falcon.rb` in the proxy and redirect processes, so every user who owns a `falcon.rb` must be trusted to the same extent as the user running `falcon virtual`, and that an unprivileged `falcon virtual` requires every `falcon.rb` to be owned by that same user.
+
 ### v0.57.0
 
   - Update the Envoy cluster example to use dedicated CDS and EDS services from `async-service-supervisor-envoy` v0.5.
@@ -90,10 +98,6 @@ Please see the [project releases](https://socketry.github.io/falcon/releases/ind
   - **Breaking**: Remove support for legacy environments, including `Falcon::Configuration`, now using `Async::Service::Configuration` directly.
   - **Breaking**: `bake falcon:supervisor:restart` removed – superceeded by `async:service:supervisor:restart`.
   - Add support for `async-utilization` metrics.
-
-### v0.54.1
-
-  - Fix handling of old style supervisors from `Async::Container::Supervisor`.
 
 ## Contributing
 

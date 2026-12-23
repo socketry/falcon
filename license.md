@@ -12,7 +12,6 @@ Copyright, 2019, by Bryan Powell.
 Copyright, 2019, by Sh Lin.  
 Copyright, 2019, by Sho Ito.  
 Copyright, 2019, by Colby Swandale.  
-Copyright, 2019-2024, by dependabot[bot].  
 Copyright, 2020, by Daniel Evans.  
 Copyright, 2020, by Mikel Kew.  
 Copyright, 2020, by Michael Adams.  
