@@ -97,10 +97,25 @@ describe Falcon::Middleware::Proxy do
 		expect(request.headers.fields).to be == [
 			["accept", "*/*"],
 			["x-forwarded-for", "127.0.0.1"],
+			["x-forwarded-host", "www.google.com"],
 			["x-forwarded-proto", "https"],
-			["forwarded", "for=127.0.0.1;proto=https"],
+			["forwarded", "for=127.0.0.1;host=www.google.com;proto=https"],
 			["via", "HTTP/1.1 Falcon::Middleware::Proxy"],
 		]
+	end
+	
+	it "specifies the host after any given by the client" do
+		headers = Protocol::HTTP::Headers[[["forwarded", "for=8.8.8.8;host=evil.test"], ["x-forwarded-host", "evil.test"]]]
+		request = Protocol::HTTP::Request.new("https", "www.google.com:1234", "GET", "/", "HTTP/1.1", headers, nil)
+		host = proxy_for(authority: "www.google.com", endpoint: Async::HTTP::Endpoint.parse("https://www.google.com"))
+		
+		expect(request).to receive(:remote_address).and_return(Addrinfo.ip("127.0.0.1"))
+		
+		proxy.prepare_request(request, host)
+		
+		# Applications use the last value:
+		expect(request.headers["x-forwarded-host"].last).to be == "www.google.com"
+		expect(request.headers["forwarded"].last).to be == "for=127.0.0.1;host=www.google.com;proto=https"
 	end
 	
 	with "a scheme given by the client" do
@@ -119,7 +134,7 @@ describe Falcon::Middleware::Proxy do
 			proxy = subject.new(Falcon::Middleware::BadRequest, {}, scheme: "http")
 			
 			["http", "https", "http, for=8.8.8.8;proto=https;host=evil.test"].each do |scheme|
-				expect(prepare(proxy, scheme)).to be == ["http", ["http"], ["for=127.0.0.1;proto=http"]]
+				expect(prepare(proxy, scheme)).to be == ["http", ["http"], ["for=127.0.0.1;host=www.google.com;proto=http"]]
 			end
 		end
 		
@@ -133,9 +148,9 @@ describe Falcon::Middleware::Proxy do
 		end
 		
 		it "only accepts known schemes if the scheme of the endpoint is not specified" do
-			expect(prepare(proxy, "https")).to be == ["https", ["https"], ["for=127.0.0.1;proto=https"]]
-			expect(prepare(proxy, "http")).to be == ["http", ["http"], ["for=127.0.0.1;proto=http"]]
-			expect(prepare(proxy, "https, for=8.8.8.8")).to be == ["http", ["http"], ["for=127.0.0.1;proto=http"]]
+			expect(prepare(proxy, "https")).to be == ["https", ["https"], ["for=127.0.0.1;host=www.google.com;proto=https"]]
+			expect(prepare(proxy, "http")).to be == ["http", ["http"], ["for=127.0.0.1;host=www.google.com;proto=http"]]
+			expect(prepare(proxy, "https, for=8.8.8.8")).to be == ["http", ["http"], ["for=127.0.0.1;host=www.google.com;proto=http"]]
 		end
 	end
 	

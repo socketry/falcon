@@ -32,6 +32,7 @@ module Falcon
 		class Proxy < Protocol::HTTP::Middleware
 			FORWARDED = "forwarded"
 			X_FORWARDED_FOR = "x-forwarded-for"
+			X_FORWARDED_HOST = "x-forwarded-host"
 			X_FORWARDED_PROTO = "x-forwarded-proto"
 			X_FORWARDED_SSL = "x-forwarded-ssl"
 			
@@ -140,6 +141,10 @@ module Falcon
 					request.headers.add(X_FORWARDED_FOR, address.ip_address)
 					forwarded << "for=#{address.ip_address}"
 				end
+				
+				# Always specify the host, otherwise the application would use one given by the client. This is the configured authority, not the one requested, as the latter can include any port:
+				request.headers.add(X_FORWARDED_HOST, host.authority)
+				forwarded << "host=#{host.authority}"
 				
 				# Rack prefers this over `x-forwarded-proto`, so don't allow the client to set it:
 				request.headers.delete(X_FORWARDED_SSL)
