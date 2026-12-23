@@ -33,6 +33,7 @@ module Falcon
 			FORWARDED = "forwarded"
 			X_FORWARDED_FOR = "x-forwarded-for"
 			X_FORWARDED_PROTO = "x-forwarded-proto"
+			X_FORWARDED_SSL = "x-forwarded-ssl"
 			
 			VIA = "via"
 			CONNECTION = "connection"
@@ -51,8 +52,11 @@ module Falcon
 			# Initialize the proxy middleware.
 			# @parameter app [Protocol::HTTP::Middleware] The middleware to use if a request can't be proxied.
 			# @parameter hosts [Hash(String, Service::Proxy)] The host applications to proxy to.
-			def initialize(app, hosts)
+			# @parameter scheme [String | Nil] The scheme of the endpoint which receives the requests, e.g. `https`. If not specified, the scheme given by the client is used, provided it is `http` or `https`.
+			def initialize(app, hosts, scheme: nil)
 				super(app)
+				
+				@scheme = scheme
 				
 				@server_context = nil
 				
@@ -99,6 +103,21 @@ module Falcon
 				headers.extract(HOP_HEADERS)
 			end
 			
+			# Determine the scheme to report to the upstream host.
+			#
+			# SECURITY: The request scheme is controlled by the client, using the HTTP/2 `:scheme` pseudo-header or an absolute HTTP/1 request target, and can contain arbitrary text. It must not be copied into the `forwarded` and `x-forwarded-proto` headers.
+			#
+			# @parameter request [Protocol::HTTP::Request]
+			# @returns [String | Nil] The scheme.
+			def scheme_for(request)
+				if @scheme
+					@scheme
+				elsif scheme = request.scheme
+					# Don't trust the client if it gives an unknown scheme:
+					scheme == "https" ? "https" : "http"
+				end
+			end
+			
 			# Prepare the request to be proxied to the specified host.
 			# In particular, we set appropriate {VIA}, {FORWARDED}, {X_FORWARDED_FOR} and {X_FORWARDED_PROTO} headers.
 			def prepare_request(request, host)
@@ -122,7 +141,10 @@ module Falcon
 					forwarded << "for=#{address.ip_address}"
 				end
 				
-				if scheme = request.scheme
+				# Rack prefers this over `x-forwarded-proto`, so don't allow the client to set it:
+				request.headers.delete(X_FORWARDED_SSL)
+				
+				if scheme = request.scheme = self.scheme_for(request)
 					request.headers.add(X_FORWARDED_PROTO, scheme)
 					forwarded << "proto=#{scheme}"
 				end
