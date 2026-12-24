@@ -96,6 +96,32 @@ module Falcon
 				end
 			end
 			
+			# The server name negotiated by TLS for the connection the request arrived on, if any.
+			# @parameter request [Protocol::HTTP::Request]
+			# @returns [String | Nil]
+			def negotiated_hostname(request)
+				if request.respond_to?(:connection)
+					io = request.connection&.stream&.io
+					
+					if io.respond_to?(:hostname)
+						return io.hostname
+					end
+				end
+			end
+			
+			# Whether the request was sent on a TLS connection negotiated for a different host. Each host may have its own TLS configuration (e.g. client certificate verification), which must not be bypassed by sending a request for one host on a connection established with another host's server name.
+			# @parameter request [Protocol::HTTP::Request]
+			# @parameter host [Service::Proxy] The host selected from the request authority.
+			# @returns [Boolean]
+			def misdirected?(request, host)
+				if hostname = negotiated_hostname(request)
+					# The server name selects the host (and TLS configuration) during the handshake, so it is compared with the host selected by the request authority, rather than with the authority itself, which may be an alias:
+					return !@hosts[hostname].equal?(host)
+				end
+				
+				return false
+			end
+			
 			# Prepare the headers to be sent to an upstream host.
 			# In particular, we delete all connection and hop headers.
 			def prepare_headers(headers)
@@ -176,6 +202,11 @@ module Falcon
 			# @parameter request [Protocol::HTTP::Request]
 			def call(request)
 				if host = lookup(request)
+					# RFC 9110 §7.4: the server is not able to produce an authoritative response for the target URI on this connection.
+					if misdirected?(request, host)
+						return Protocol::HTTP::Response[421, {}, []]
+					end
+					
 					@count += 1
 					
 					request = self.prepare_request(request, host)

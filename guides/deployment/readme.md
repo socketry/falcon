@@ -254,6 +254,8 @@ falcon virtual /srv/http/*/falcon.rb
 
 By default, it binds to both HTTP and HTTPS ports, and automatically redirects HTTP requests to HTTPS. It also supports TLS SNI for resolving the certificates.
 
+Each host is served using its own TLS configuration, selected by SNI. Requests whose authority (`Host` or `:authority`) does not match the server name negotiated for the connection are rejected with `421 Misdirected Request`, so a connection established for one host cannot be used to reach another.
+
 See the [docker example](https://github.com/socketry/falcon-virtual-docker-example) for a complete working example.
 
 ### systemd Service File

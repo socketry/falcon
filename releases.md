@@ -3,6 +3,7 @@
 ## Unreleased
 
   - `Falcon::Middleware::Proxy` (used by `falcon virtual`) removes the `te` and `proxy-connection` hop-by-hop fields before forwarding a request (RFC 9110 §7.6.1), in addition to those it already removed. HTTP/2 upstreams reject requests containing them (RFC 9113 §8.2.2).
+  - `falcon virtual` responds with `421 Misdirected Request` when the request authority does not match the server name negotiated by TLS, so a connection established for one host cannot be used to reach another host with a different TLS configuration.
 
 ## v0.58.0
 
