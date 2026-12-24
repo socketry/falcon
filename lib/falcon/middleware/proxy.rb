@@ -39,13 +39,15 @@ module Falcon
 			VIA = "via"
 			CONNECTION = "connection"
 			
-			# HTTP hop headers which *should* not be passed through the proxy.
+			# HTTP hop headers which *should* not be passed through the proxy (RFC 9110 Section 7.6.1).
 			HOP_HEADERS = [
 				"connection",
 				"keep-alive",
+				"proxy-connection",
 				"public",
 				"proxy-authenticate",
 				"proxy-authorization",
+				"te",
 				"transfer-encoding",
 				"upgrade",
 			]

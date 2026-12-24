@@ -39,6 +39,20 @@ describe Falcon::Middleware::Proxy do
 		expect(headers["proxy-authorization"]).to be_nil
 	end
 	
+	it "removes hop-by-hop fields" do
+		headers = Protocol::HTTP::Headers[[
+			["connection", "keep-alive"],
+			["keep-alive", "timeout=5"],
+			["proxy-connection", "keep-alive"],
+			["te", "trailers"],
+			["transfer-encoding", "chunked"],
+			["upgrade", "websocket"],
+			["accept", "*/*"],
+		]]
+		proxy.prepare_headers(headers)
+		expect(headers.fields).to be == [["accept", "*/*"]]
+	end
+	
 	it "can select client based on authority" do
 		request = Protocol::HTTP::Request.new("https", "www.google.com", "GET", "/", nil, headers, nil)
 		
