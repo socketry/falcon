@@ -34,7 +34,11 @@ module Falcon
 			X_FORWARDED_FOR = "x-forwarded-for"
 			X_FORWARDED_HOST = "x-forwarded-host"
 			X_FORWARDED_PROTO = "x-forwarded-proto"
+			X_FORWARDED_PORT = "x-forwarded-port"
+			X_FORWARDED_SCHEME = "x-forwarded-scheme"
 			X_FORWARDED_SSL = "x-forwarded-ssl"
+			X_REAL_IP = "x-real-ip"
+			CLIENT_IP = "client-ip"
 			
 			VIA = "via"
 			CONNECTION = "connection"
@@ -50,6 +54,19 @@ module Falcon
 				"te",
 				"transfer-encoding",
 				"upgrade",
+			]
+			
+			# Headers which describe the client or a previous proxy. They are removed, as otherwise applications could trust values chosen by the client.
+			FORWARDED_HEADERS = [
+				FORWARDED,
+				X_FORWARDED_FOR,
+				X_FORWARDED_PROTO,
+				X_FORWARDED_HOST,
+				X_FORWARDED_PORT,
+				X_FORWARDED_SCHEME,
+				X_FORWARDED_SSL,
+				X_REAL_IP,
+				CLIENT_IP,
 			]
 			
 			# Initialize the proxy middleware.
@@ -121,6 +138,18 @@ module Falcon
 				end
 			end
 			
+			# Remove the forwarding headers sent by the client, before adding those of the proxy.
+			#
+			# Override this method to preserve or transform headers from a trusted upstream proxy.
+			#
+			# @parameter headers [Protocol::HTTP::Headers]
+			def prepare_forwarded_headers(headers)
+				# Applications can't distinguish `_` from `-` in header names, e.g. both `client-ip` and `client_ip` are `HTTP_CLIENT_IP`:
+				names = headers.fields.map{|name, value| name.downcase}.select{|name| FORWARDED_HEADERS.include?(name.tr("_", "-"))}
+				
+				headers.extract(names)
+			end
+			
 			# Prepare the request to be proxied to the specified host.
 			# In particular, we set appropriate {VIA}, {FORWARDED}, {X_FORWARDED_FOR} and {X_FORWARDED_PROTO} headers.
 			def prepare_request(request, host)
@@ -139,6 +168,8 @@ module Falcon
 				# The authority of the request must match the authority of the endpoint we are proxying to, otherwise SNI and other things won't work correctly.
 				request.authority = host.authority
 				
+				self.prepare_forwarded_headers(request.headers)
+				
 				if address = request.remote_address
 					ip_address = address.ip_address
 					request.headers.add(X_FORWARDED_FOR, ip_address)
@@ -151,12 +182,9 @@ module Falcon
 					end
 				end
 				
-				# Always specify the host, otherwise the application would use one given by the client. This is the configured authority, not the one requested, as the latter can include any port:
+				# This is the configured authority, not the one requested, as the latter can include any port:
 				request.headers.add(X_FORWARDED_HOST, host.authority)
 				forwarded << "host=#{host.authority}"
-				
-				# Rack prefers this over `x-forwarded-proto`, so don't allow the client to set it:
-				request.headers.delete(X_FORWARDED_SSL)
 				
 				if scheme = request.scheme = self.scheme_for(request)
 					request.headers.add(X_FORWARDED_PROTO, scheme)
