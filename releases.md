@@ -1,5 +1,9 @@
 # Releases
 
+## Unreleased
+
+  - `Falcon::Middleware::Proxy` (used by `falcon virtual`) removes the `te` and `proxy-connection` hop-by-hop fields before forwarding a request (RFC 9110 §7.6.1), in addition to those it already removed. HTTP/2 upstreams reject requests containing them (RFC 9113 §8.2.2).
+
 ## v0.58.0
 
   - Quote IPv6 addresses in the `forwarded` header added by `Falcon::Middleware::Proxy` (RFC 7239 Section 6). Previously, Rack couldn't parse them, so `Rack::Request#ip` was `nil` for IPv6 clients, and for IPv4 clients connected to a dual-stack IPv6 socket.
